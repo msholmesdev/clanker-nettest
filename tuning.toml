@@ -1,0 +1,12 @@
+# A player's speed, a chaser's and a bolt's, in pixels a second.
+speed = 110.0
+chaser_speed = 34.0
+bolt_speed = 300.0
+# Steps between two shots of one player.
+cooldown = 6
+# The chasers a game begins with. A digit changes it: 0 none, 1 100, 2 200,
+# 3 400, 4 800, 5 1200, 6 1600.
+load = 400
+# How hard chasers push apart, as a share of their speed.
+push = 1.2
+bg_color = "#181c24"

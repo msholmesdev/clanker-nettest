@@ -1,0 +1,12 @@
+# Net Test's sounds. Each seat hears only what it did.
+# `cargo sim sound` writes each as a WAV and a picture.
+
+# This player shot a bolt.
+[shot]
+preset = "laser"
+seed = 2
+
+# A bolt of this player's struck a chaser.
+[pop]
+preset = "pickup"
+seed = 4
