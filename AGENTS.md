@@ -20,6 +20,7 @@ A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is 
 - `tests/dependencies.rs` checks the dependencies, `tests/world.rs` the game, and `tests/rollback.rs` two rollback clients over the engine's link in memory against `sim`; `cargo test --release --test rollback -- --nocapture` prints what a match costs at each load.
 - Its matches are rollback, `Game::NETCODE`, found through the hub every game shares, `clanker-hub` on Maincloud, since v0.5 and the engine's A140, and `tools` takes `play`'s feature `direct`. It names no `Game::SERVER` and has no module to publish. Builds up to v0.4 found theirs in `clanker-nettest`, which is deleted.
 - `Cargo.toml` pins the engine's commit in `[workspace.metadata.engine] rev`, and `.github/workflows/ship.yml` builds the game on GitHub for Windows, Linux and the browser from it.
+- `NOTES.md` is what changed for the players, which each release carries and the launcher and the games page show: a draft under `# Next`, then each release's notes, newest first. The guide's "Release notes" has its shape.
 
 ## Working rules
 
@@ -28,6 +29,7 @@ A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is 
 - Write tests with the code. A feature without a headless test is not finished.
 - Keep tool output short by default, because it lands in an agent's context. Write full dumps to files.
 - `cargo test` and `cargo lint` both pass when the work is done.
+- A change a player would notice adds its line under `# Next` in `NOTES.md`, in the player's words, in the commit that makes it. Before a release is tagged, `cargo ship notes TAG` makes the draft that tag's notes: commit it, then tag.
 
 ## Environment
 
