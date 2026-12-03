@@ -15,6 +15,12 @@ v0.3, dated today, and commits nothing. -->
 
 ## Fixes
 
+# v0.5 · 2026-12-03
+
+## Interface
+
+- Matches are found through the Clanker hub that every game shares, where friends' invites are too. Players on v0.4 or older no longer see these matches: update first.
+
 # v0.4 · 2026-12-03
 
 ## Gameplay

@@ -359,12 +359,8 @@ impl Game for World {
     const POINTER: bool = true;
     const KEYS: bool = true;
 
-    /// Where its matches are found: this game's own database. The match
-    /// itself goes from player to player.
-    const SERVER: Option<Server> = Some(Server {
-        uri: "https://maincloud.spacetimedb.com",
-        database: "clanker-nettest",
-    });
+    /// Its matches are found in the hub every game shares, and played from
+    /// player to player: a rollback game names no server (engine A140).
     const NETCODE: Netcode = Netcode::Rollback;
 
     /// Every file in `assets/`, by its path from that folder,

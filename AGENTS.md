@@ -18,7 +18,7 @@ A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is 
 - The buttons are `left`, `right`, `up`, `down`, `a`, `b` and `start`. In the window: arrows or WASD, Space or Z for `a`, X for `b`, Enter for `start`. Game code reads `Input`, never keys.
 - The mouse is read only by a game that sets `Game::POINTER`: then `Input` has the left, right and middle buttons and the pointer in canvas pixels, and scripts write it as `mouse_left@120,40`. The guide has the rest.
 - `tests/dependencies.rs` checks the dependencies, `tests/world.rs` the game, and `tests/rollback.rs` two rollback clients over the engine's link in memory against `sim`; `cargo test --release --test rollback -- --nocapture` prints what a match costs at each load.
-- Its matches are rollback, `Game::NETCODE`, found through its own database `clanker-nettest` on Maincloud, `Game::SERVER`, and `tools` takes `play`'s feature `direct`. `cargo ship module` publishes the engine's module there, the owner's to run.
+- Its matches are rollback, `Game::NETCODE`, found through the hub every game shares, `clanker-hub` on Maincloud, since v0.5 and the engine's A140, and `tools` takes `play`'s feature `direct`. It names no `Game::SERVER` and has no module to publish. Builds up to v0.4 found theirs in `clanker-nettest`, which is deleted.
 - `Cargo.toml` pins the engine's commit in `[workspace.metadata.engine] rev`, and `.github/workflows/ship.yml` builds the game on GitHub for Windows, Linux and the browser from it.
 
 ## Working rules
