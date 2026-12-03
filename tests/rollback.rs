@@ -1,8 +1,8 @@
 //! The game under rollback (A128 of the engine), with no window and no
-//! network: two clients over the engine's packet link in memory, which is late
-//! and loses packets by a seed. Each moves its mouse every frame, so every
-//! guess of the other's input is wrong and every frame is stepped again as
-//! deep as the link is late. Both must settle on the world `sim` gives for the
+//! network: four clients over the engine's packet link in memory, which is
+//! late and loses packets by a seed. Each moves its mouse every frame, so every
+//! guess of the others' input is wrong and every frame is stepped again as
+//! deep as the link is late. All must settle on the world `sim` gives for the
 //! inputs they held.
 //!
 //! `cargo test --release --test rollback -- --nocapture` prints what it cost:
@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use engine::prelude::*;
 use net::{DirectRelay, PacketHub, Rollback, RollbackLink};
-use nettest::{LOADS, Tuning, World};
+use nettest::{LOADS, PLAYERS, Tuning, World};
 
 /// The window the shipped player plays a rollback match with.
 const WINDOW: u32 = 12;
@@ -56,11 +56,11 @@ struct Client {
 
 impl Client {
     fn new(hub: &PacketHub, seat: u32, tuning: &Tuning) -> Client {
-        let relay = DirectRelay::new(2, seat, 7, hub.packets(seat));
+        let relay = DirectRelay::new(PLAYERS as u32, seat, 7, hub.packets(seat));
         Client {
             seat,
             link: RollbackLink::new(
-                Rollback::new(2, seat, 0, WINDOW),
+                Rollback::new(PLAYERS as u32, seat, 0, WINDOW),
                 relay,
                 World::new(1, tuning.clone()),
             ),
@@ -111,15 +111,15 @@ fn sim(settled: &[Vec<Input>], tuning: &Tuning) -> World {
     runner.state().clone()
 }
 
-/// Two clients play `end` frames at `load` chasers over a link whose packets
+/// A client a seat plays `end` frames at `load` chasers over a link whose packets
 /// take `latency` ticks and of which `loss` in a thousand are lost.
-fn played(load: u32, end: u64, latency: (u64, u64), loss: u32) -> [Client; 2] {
+fn played(load: u32, end: u64, latency: (u64, u64), loss: u32) -> [Client; PLAYERS] {
     let tuning = Tuning {
         load,
         ..Tuning::default()
     };
-    let hub = PacketHub::new(2, 11, latency, loss);
-    let mut clients = [0, 1].map(|seat| Client::new(&hub, seat, &tuning));
+    let hub = PacketHub::new(PLAYERS as u32, 11, latency, loss);
+    let mut clients = [0, 1, 2, 3].map(|seat| Client::new(&hub, seat, &tuning));
     for _ in 0..end * 4 {
         if clients.iter().all(|client| client.done(end)) {
             break;
@@ -129,10 +129,13 @@ fn played(load: u32, end: u64, latency: (u64, u64), loss: u32) -> [Client; 2] {
             client.tick(end);
         }
     }
-    let [one, two] = &clients;
-    assert!(one.done(end) && two.done(end), "the match did not end");
-    assert_eq!(one.settled, two.settled);
-    let state = sim(&one.settled, &tuning);
+    assert!(
+        clients.iter().all(|client| client.done(end)),
+        "the match did not end"
+    );
+    let first = &clients[0].settled;
+    assert!(clients.iter().all(|client| client.settled == *first));
+    let state = sim(first, &tuning);
     for client in &clients {
         assert_eq!(client.link.rollback().desync(), None);
         assert_eq!(client.link.rollback().settled(), end);
@@ -146,7 +149,7 @@ fn played(load: u32, end: u64, latency: (u64, u64), loss: u32) -> [Client; 2] {
 }
 
 #[test]
-fn two_clients_that_guess_wrong_every_frame_end_on_the_world_sim_gives() {
+fn four_clients_that_guess_wrong_every_frame_end_on_the_world_sim_gives() {
     // Two to six frames late, 33 to 100 ms, and a tenth of the packets lost.
     let clients = played(200, 600, (2, 6), 100);
     for client in &clients {

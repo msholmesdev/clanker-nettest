@@ -11,7 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Up to four players in a match. The host can start once two are in, and a seat no one plays has no dot.
+- When a player leaves, the match goes on for the others, however many there are.
+
 ## Interface
+
+- Esc pauses the match for everyone and opens a menu; Resume from any player goes on.
+- The match pauses by itself when a player leaves, so the rest can choose to go on or wait.
+- A player who left can come back: their front lists Rejoin match, and the match pauses until they are in.
 
 ## Fixes
 

@@ -1,15 +1,18 @@
-//! Net Test: a dull game of two players whose one use is to load a rollback
-//! match (A128 and A133 of the engine) and show what the link does with it.
+//! Net Test: a dull game of two to four players whose one use is to load a
+//! rollback match (A128 and A133 of the engine) and show what the link does
+//! with it, and what a match does when a player leaves and comes back (A134
+//! and A137).
 //!
 //! Each player is a dot that the arrows or WASD move and the mouse aims. The
 //! pointer is part of every input, so the other player's input changes every
 //! frame they move the mouse, every guess of it is wrong, and every frame is
 //! stepped again as deep as the link is late. Hundreds of chasers walk at the
-//! nearer player, pushing each other apart, so a step costs something; the
-//! digits set how many, for both players, while the match runs. The mouse
+//! nearest player, pushing each other apart, so a step costs something; the
+//! digits set how many, for every player, while the match runs. The mouse
 //! button or Space shoots, a chaser that is shot or touches a player is
 //! replaced by a new one at the edge, and the counts of both are the score,
-//! which no one wins.
+//! which no one wins. A seat no one plays, `Input::away`, has no dot: it is
+//! not drawn, chased or touched, and its score says `away`.
 //!
 //! Its tuning is `tuning.toml`, its one asset is `assets/sounds.toml`, and its
 //! tests are in `tests/`. `cargo sim` runs it headless; `cargo play` opens its
@@ -18,19 +21,24 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-/// The players.
-pub const PLAYERS: usize = 2;
+/// The seats. A match may begin with two or three of them (A134).
+pub const PLAYERS: usize = 4;
 
 /// The canvas, twice the engine's own each way, so hundreds of chasers fit.
 pub const WIDTH: f32 = 640.0;
 pub const HEIGHT: f32 = 360.0;
 
-/// Where the players and the chasers are: the canvas under the two lines of
-/// the score.
-pub const ARENA: Rect = Rect::new(0.0, 24.0, WIDTH, HEIGHT - 24.0);
+/// Where the players and the chasers are: the canvas under the three lines of
+/// the score and the keys.
+pub const ARENA: Rect = Rect::new(0.0, 35.0, WIDTH, HEIGHT - 35.0);
 
 /// Where each player starts.
-pub const STARTS: [Vec2; PLAYERS] = [vec2(240.0, 192.0), vec2(400.0, 192.0)];
+pub const STARTS: [Vec2; PLAYERS] = [
+    vec2(240.0, 160.0),
+    vec2(400.0, 160.0),
+    vec2(240.0, 260.0),
+    vec2(400.0, 260.0),
+];
 
 /// A player's radius, a chaser's, and a bolt's.
 pub const PLAYER_RADIUS: f32 = 5.0;
@@ -57,7 +65,7 @@ pub const LOADS: [u32; 7] = [0, 100, 200, 400, 800, 1200, 1600];
 pub const MAX_LOAD: u32 = 1600;
 
 /// Each player's color, and the chasers'.
-pub const COLORS: [Color; PLAYERS] = [Color::CYAN, Color::ORANGE];
+pub const COLORS: [Color; PLAYERS] = [Color::CYAN, Color::ORANGE, Color::MAGENTA, Color::YELLOW];
 pub const CHASER_COLOR: Color = Color::hex(0x8c_c0_6c);
 
 /// The sounds of `sounds.toml`: a player's own shot, and a chaser it shot. A
@@ -122,6 +130,9 @@ pub struct Dot {
     /// The chasers it shot, and the chasers that touched it.
     pub pops: u32,
     pub hurts: u32,
+    /// Whether someone plays its seat: false while the seat is away (A134),
+    /// never taken or left, when the dot is not there.
+    pub here: bool,
 }
 
 impl Dot {
@@ -286,7 +297,7 @@ impl World {
         None
     }
 
-    /// Where each chaser wants to go this step: at the nearer player, pushed
+    /// Where each chaser wants to go this step: at the nearest player, pushed
     /// from every chaser nearer than [`APART`], held to its speed. All from
     /// where the chasers were when `grid` was made, so the order of the list
     /// decides nothing.
@@ -294,12 +305,16 @@ impl World {
         let speed = self.tuning.chaser_speed;
         let mut wants = Vec::with_capacity(self.chasers.len());
         for (index, chaser) in self.chasers.iter().enumerate() {
-            let [one, two] = [self.players[0].pos, self.players[1].pos];
-            let goal = if chaser.pos.distance(two) < chaser.pos.distance(one) {
-                two
-            } else {
-                one
-            };
+            // The nearest dot that is here, the lowest seat of two as near;
+            // with none, it stands.
+            let mut goal = chaser.pos;
+            let mut nearest = f32::INFINITY;
+            for dot in self.players.iter().filter(|dot| dot.here) {
+                let distance = chaser.pos.distance(dot.pos);
+                if distance < nearest {
+                    (goal, nearest) = (dot.pos, distance);
+                }
+            }
             let mut push = Vec2::ZERO;
             grid.near(chaser.pos, |other| {
                 if other == index {
@@ -320,8 +335,12 @@ impl World {
                 };
                 push += way * ((APART - gap) / APART);
             });
-            let mut want =
-                (goal - chaser.pos).normalized() * speed + push * (self.tuning.push * speed);
+            let toward = if goal == chaser.pos {
+                Vec2::ZERO
+            } else {
+                (goal - chaser.pos).normalized() * speed
+            };
+            let mut want = toward + push * (self.tuning.push * speed);
             let length = want.length();
             if length > speed {
                 want *= speed / length;
@@ -367,6 +386,7 @@ impl Game for World {
             cooldown: 0,
             pops: 0,
             hurts: 0,
+            here: true,
         };
         let load = tuning.load.min(MAX_LOAD);
         let mut world = World {
@@ -384,9 +404,9 @@ impl Game for World {
         world
     }
 
-    /// Player 1 alone, with player 2 holding nothing.
+    /// Player 1 alone, the other seats away.
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
-        self.step_players(&[*input, Input::NONE], events);
+        self.step_players(&[*input, Input::AWAY, Input::AWAY, Input::AWAY], events);
     }
 
     fn step_players(&mut self, inputs: &[Input], events: &mut Vec<Event>) {
@@ -402,6 +422,7 @@ impl Game for World {
         // Every player moves and aims, then every player shoots, in the order
         // of the seats.
         for (dot, input) in self.players.iter_mut().zip(&held) {
+            dot.here = !input.away;
             let step = vec2(input.axis_x(), input.axis_y()).normalized() * self.tuning.speed * DT;
             dot.pos += step;
             dot.pos.x = (dot.pos.x).clamp(ARENA.x + PLAYER_RADIUS, ARENA.right() - PLAYER_RADIUS);
@@ -412,7 +433,7 @@ impl Game for World {
             dot.cooldown = dot.cooldown.saturating_sub(1);
         }
         for (seat, input) in held.iter().enumerate() {
-            let shoots = input.mouse_left || input.a;
+            let shoots = (input.mouse_left || input.a) && self.players[seat].here;
             if !shoots || self.players[seat].cooldown > 0 || self.bolts.len() >= MAX_BOLTS {
                 continue;
             }
@@ -477,7 +498,8 @@ impl Game for World {
             if gone[index] {
                 continue;
             }
-            let on = (self.players.iter()).position(|dot| dot.pos.distance(chaser.pos) < touch);
+            let on = (self.players.iter())
+                .position(|dot| dot.here && dot.pos.distance(chaser.pos) < touch);
             if let Some(on) = on {
                 gone[index] = true;
                 self.players[on].hurts += 1;
@@ -501,7 +523,8 @@ impl Game for World {
         self.draw_seat(0, d);
     }
 
-    /// Every seat sees the same, with a white ring round its own dot.
+    /// Every seat sees the same, with a white ring round its own dot. A seat
+    /// that is away has no dot.
     fn draw_seat(&self, seat: u32, d: &mut DrawList) {
         d.clear(self.tuning.bg_color);
         for chaser in &self.chasers {
@@ -514,6 +537,9 @@ impl Game for World {
                 .tag("bolt", bolt.id);
         }
         for (index, dot) in self.players.iter().enumerate() {
+            if !dot.here {
+                continue;
+            }
             // The aim as the state has it: the other player's is as late as
             // the link, and this player's own is not.
             d.line(dot.pos, dot.pos + dot.aim() * 16.0, COLORS[index])
@@ -527,14 +553,21 @@ impl Game for World {
         }
 
         d.rect(Rect::new(0.0, 0.0, WIDTH, ARENA.y), Color::BLACK);
+        // Players 1 and 2 on the first line, 3 and 4 on the second, left and
+        // right.
         for (index, dot) in self.players.iter().enumerate() {
-            let text = format!("P{} shot {} hurt {}", index + 1, dot.pops, dot.hurts);
-            let x = if index == 0 {
+            let text = if dot.here {
+                format!("P{} shot {} hurt {}", index + 1, dot.pops, dot.hurts)
+            } else {
+                format!("P{} away", index + 1)
+            };
+            let x = if index % 2 == 0 {
                 4.0
             } else {
                 WIDTH - 4.0 - 8.0 * text.len() as f32
             };
-            d.text(vec2(x, 2.0), text, COLORS[index])
+            let y = 2.0 + 11.0 * (index / 2) as f32;
+            d.text(vec2(x, y), text, COLORS[index])
                 .tag("score", index as u32);
         }
         let middle = format!("step {}  chasers {}", self.steps, self.chasers.len());
@@ -543,7 +576,7 @@ impl Game for World {
             .tag("steps", 0);
         let help = "move WASD  aim mouse  shoot click  0-6 chasers  F3 the link";
         let x = (WIDTH - 8.0 * help.len() as f32) / 2.0;
-        d.text(vec2(x.floor(), 13.0), help, Color::GRAY)
+        d.text(vec2(x.floor(), 24.0), help, Color::GRAY)
             .tag("help", 0);
     }
 

@@ -1,6 +1,7 @@
 //! The game: its assets folder is its asset list, the chasers are as many as
 //! the load says and a digit of either player changes it, a shot chaser and a
-//! touch are counted, and each seat hears only its own.
+//! touch are counted, each seat hears only its own, and a seat no one plays
+//! has no dot.
 
 use std::path::Path;
 
@@ -65,8 +66,16 @@ fn the_chasers_are_as_many_as_the_load_and_a_digit_of_either_player_sets_it() {
 fn a_shot_chaser_and_a_touch_are_counted_and_each_is_replaced() {
     // Both stand and shoot at the chasers that come: player 1 with the mouse
     // to the left, player 2 with Space, which shoots where it last aimed.
-    let (world, events) = run("mouse_left@40,192:600 | a:600", Tuning::default());
-    let [one, two] = &world.players;
+    let (world, events) = run(
+        "mouse_left@40,160:600 | a:600 | away:600 | away:600",
+        Tuning::default(),
+    );
+    let [one, two, three, four] = &world.players;
+    assert!(!three.here && !four.here);
+    assert_eq!(
+        (three.pops, three.hurts, four.pops, four.hurts),
+        (0, 0, 0, 0)
+    );
     assert!(one.pops > 0 && two.pops > 0, "{one:?} {two:?}");
     assert!(one.hurts > 0 && two.hurts > 0, "{one:?} {two:?}");
     let count = |of: fn(&Event) -> bool| events.iter().filter(|event| of(event)).count() as u32;
@@ -93,11 +102,36 @@ fn a_shot_chaser_and_a_touch_are_counted_and_each_is_replaced() {
 
 #[test]
 fn the_other_player_s_aim_is_drawn_from_the_state() {
-    let (world, _) = run("wait:3 | @500,60 wait:2", Tuning::default());
+    let (world, _) = run(
+        "wait:3 | @500,60 wait:2 | away:3 | wait:3",
+        Tuning::default(),
+    );
     assert_eq!(world.players[1].aim_at, vec2(500.0, 60.0));
     let mut list = DrawList::new();
     world.draw_seat(0, &mut list);
-    assert_eq!(list.tagged("aim").count(), 2);
+    // Player 3's seat is away: no dot and no aim.
+    assert_eq!(list.tagged("aim").count(), 3);
+    assert_eq!(list.tagged("player").count(), 3);
     assert_eq!(list.tagged("you").count(), 1);
     assert_eq!(list.tagged("chaser").count(), world.chasers.len());
+}
+
+#[test]
+fn a_seat_that_is_away_is_neither_chased_nor_touched_and_one_alone_plays_alone() {
+    // Players 3 and 4 are away throughout and are never touched; player 2
+    // is away from frame 120 to frame 300, and its dot is back after.
+    let (world, events) = run(
+        "wait:600 | wait:120 away:180 wait:300 | away:600 | away:600",
+        Tuning::default(),
+    );
+    assert!(world.players[1].here);
+    let hurt_away = events
+        .iter()
+        .any(|event| matches!(event, Event::Hurt { on, .. } if *on >= 2));
+    assert!(!hurt_away, "a seat that was away was touched");
+    // Played alone, the other three seats are away.
+    let mut world = World::new(1, Tuning::default());
+    world.step(&Input::NONE, &mut Vec::new());
+    let here: Vec<bool> = world.players.iter().map(|dot| dot.here).collect();
+    assert_eq!(here, [true, false, false, false]);
 }

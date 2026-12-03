@@ -1,6 +1,6 @@
 # Net Test
 
-A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. It is a dull game of two players whose one use is to load a rollback match from player to player (A128 and A133 of the engine) and show what the link does with it. `README.md` says how two people run the test.
+A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. It is a dull game of two to four players whose one use is to load a rollback match from player to player (A128 and A133 of the engine) and show what the link does with it, and what a match does when a player leaves and comes back (A134 and A137). A seat no one plays, `Input::away`, has no dot. `README.md` says how two people run the test.
 
 ## Tools
 
